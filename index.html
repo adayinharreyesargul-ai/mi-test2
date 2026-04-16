@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Personalizado Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            --text: #1e293b;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 2.5rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 { color: var(--primary); font-weight: 600; margin-bottom: 1.5rem; }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-family: inherit;
+            transition: 0.3s;
+            box-sizing: border-box;
+        }
+
+        input:focus { border-color: var(--primary); outline: none; }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            margin: 10px 0;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-family: inherit;
+        }
+
+        .btn-main { background: var(--primary); color: white; }
+        .btn-main:hover { background: var(--primary-hover); transform: translateY(-2px); }
+
+        .btn-true { background: var(--success); color: white; }
+        .btn-false { background: var(--danger); color: white; }
+        .btn-true:hover, .btn-false:hover { opacity: 0.9; transform: scale(1.02); }
+
+        .q-item {
+            background: #f1f5f9;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            border-left: 5px solid var(--primary);
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--primary);
+            width: 0%;
+            transition: width 0.4s ease;
+        }
+
+        #shareSection {
+            margin-top: 20px;
+            background: #eff6ff;
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #bfdbfe;
+            word-break: break-all;
+            font-size: 0.9rem;
+        }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div id="creatorMode">
+        <h1>🛠️ Creador de Quiz</h1>
+        <p>Escribe tus preguntas y elige la respuesta correcta.</p>
+        <div id="questionsList">
+            <div class="q-item">
+                <input type="text" placeholder="Ej: ¿Me gusta el fútbol?" class="q-text">
+                <select class="q-ans">
+                    <option value="true">Verdadero</option>
+                    <option value="false">Falso</option>
+                </select>
+            </div>
+        </div>
+        <button onclick="addQuestion()" style="background:#cbd5e1; color:#475569">+ Añadir Pregunta</button>
+        <button class="btn-main" onclick="generateLink()">🚀 Generar y Compartir</button>
+        
+        <div id="shareSection" class="hidden">
+            <p>✅ <strong>¡Listo! Envía este link:</strong></p>
+            <code id="finalLink" style="display:block; margin:10px 0;"></code>
+            <button onclick="copyLink()" style="background:#6366f1; font-size: 0.8rem; padding: 5px;">Copiar Link</button>
+        </div>
+    </div>
+
+    <div id="playerMode" class="hidden">
+        <h1 id="gameTitle">¿Cuánto me conoces?</h1>
+        <div id="introPlayer">
+            <input type="text" id="playerName" placeholder="Tu nombre...">
+            <button class="btn-main" onclick="startPlay()">Empezar Test</button>
+        </div>
+
+        <div id="quizArea" class="hidden">
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+            <p id="qDisplay" style="font-size: 1.3rem; margin-bottom: 1.5rem;"></p>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn-true" onclick="play(true)">Verdadero</button>
+                <button class="btn-false" onclick="play(false)">Falso</button>
+            </div>
+        </div>
+
+        <div id="scoreArea" class="hidden">
+            <h2 id="finalScoreText"></h2>
+            <div id="medal"></div>
+            <button class="btn-main" onclick="location.reload()">Hacer mi propio test</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let customQuestions = [];
+    let currentIdx = 0;
+    let score = 0;
+
+    function addQuestion() {
+        const div = document.createElement('div');
+        div.className = 'q-item';
+        div.style.animation = "fadeIn 0.3s ease-out";
+        div.innerHTML = `<input type="text" placeholder="Siguiente pregunta..." class="q-text">
+                         <select class="q-ans"><option value="true">Verdadero</option><option value="false">Falso</option></select>`;
+        document.getElementById('questionsList').appendChild(div);
+    }
+
+    function generateLink() {
+        const texts = document.querySelectorAll('.q-text');
+        const ans = document.querySelectorAll('.q-ans');
+        let data = [];
+        texts.forEach((t, i) => { if(t.value) data.push({t: t.value, a: ans[i].value === "true"}); });
+        
+        if(data.length === 0) return alert("Escribe al menos una pregunta.");
+
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+        const url = window.location.origin + window.location.pathname + "?test=" + encoded;
+        document.getElementById('finalLink').innerText = url;
+        document.getElementById('shareSection').classList.remove('hidden');
+    }
+
+    function copyLink() {
+        const link = document.getElementById('finalLink').innerText;
+        navigator.clipboard.writeText(link);
+        alert("¡Enlace copiado al portapapeles!");
+    }
+
+    window.onload = () => {
+        const params = new URLSearchParams(window.location.search);
+        if (params.has('test')) {
+            document.getElementById('creatorMode').classList.add('hidden');
+            document.getElementById('playerMode').classList.remove('hidden');
+            customQuestions = JSON.parse(decodeURIComponent(escape(atob(params.get('test')))));
+        }
+    };
+
+    function startPlay() {
+        if(!document.getElementById('playerName').value) return alert("Dinos tu nombre");
+        document.getElementById('introPlayer').classList.add('hidden');
+        document.getElementById('quizArea').classList.remove('hidden');
+        updateUI();
+    }
+
+    function updateUI() {
+        if(currentIdx < customQuestions.length) {
+            document.getElementById('qDisplay').innerText = customQuestions[currentIdx].t;
+            const progress = (currentIdx / customQuestions.length) * 100;
+            document.getElementById('progressFill').style.width = progress + "%";
+        } else {
+            showEnd();
+        }
+    }
+
+    function play(val) {
+        if(val === customQuestions[currentIdx].a) score++;
+        currentIdx++;
+        updateUI();
+    }
+
+    function showEnd() {
+        document.getElementById('quizArea').classList.add('hidden');
+        document.getElementById('scoreArea').classList.remove('hidden');
+        const name = document.getElementById('playerName').value;
+        const percent = Math.round((score / customQuestions.length) * 100);
+        
+        let emoji = percent > 70 ? "🥳" : percent > 40 ? "😐" : "😅";
+        document.getElementById('finalScoreText').innerHTML = `${name}, lograste un ${percent}%<br>${emoji}`;
+        document.getElementById('medal').innerHTML = `<p style="font-size:3rem">${score} / ${customQuestions.length}</p>`;
+    }
+</script>
+
+</body>
+</html>
